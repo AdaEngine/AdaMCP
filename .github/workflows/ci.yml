@@ -15,6 +15,7 @@ jobs:
     runs-on: macos-15
     env:
       ADAENGINE_SKIP_WEBGPU_PLUGINS: "1"
+      ADAENGINE_YAMS_PACKAGE_PATH: ${{ github.workspace }}/Yams
     steps:
       - name: Checkout AdaMCP
         uses: actions/checkout@v4
@@ -26,6 +27,15 @@ jobs:
         with:
           repository: AdaEngine/AdaEngine
           path: AdaEngine
+
+      # Both packages need an identical Yams dependency when testing against AdaEngine main.
+      - name: Check out shared Yams revision
+        uses: actions/checkout@v4
+        with:
+          repository: SpectralDragon/Yams
+          ref: 3709e2865e029167c701fc5a8189560a0d855ddf
+          path: Yams
+          persist-credentials: false
 
       - name: Setup Swift
         uses: swift-actions/setup-swift@v2
@@ -48,6 +58,7 @@ jobs:
     runs-on: macos-15
     env:
       ADAENGINE_SKIP_WEBGPU_PLUGINS: "1"
+      ADAENGINE_YAMS_PACKAGE_PATH: ${{ github.workspace }}/Yams
     steps:
       - name: Checkout AdaMCP
         uses: actions/checkout@v4
@@ -59,6 +70,15 @@ jobs:
         with:
           repository: AdaEngine/AdaEngine
           path: AdaEngine
+
+      # Both packages need an identical Yams dependency when testing against AdaEngine main.
+      - name: Check out shared Yams revision
+        uses: actions/checkout@v4
+        with:
+          repository: SpectralDragon/Yams
+          ref: 3709e2865e029167c701fc5a8189560a0d855ddf
+          path: Yams
+          persist-credentials: false
 
       - name: Setup Swift
         uses: swift-actions/setup-swift@v2

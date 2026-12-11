@@ -27,17 +27,19 @@ extension AdaMCPRuntime {
         let active = arguments["active"]?.boolValue
         let componentType = arguments["componentType"]?.stringValue
 
-        let entities = try resolved.world.main.getEntities().filter { entity in
+        let world = resolved.world.main
+        let componentID = componentType.flatMap { world.dynamicComponentID(named: $0) }
+        let entities = try world.getEntities().filter { entity in
             if let nameQuery, !entity.name.lowercased().contains(nameQuery) {
                 return false
             }
             if let active, entity.isActive != active {
                 return false
             }
-            if let componentType, !resolved.world.main.hasComponent(named: componentType, in: entity.id) {
-                return false
+            if let componentID {
+                return world.has(componentID, in: entity.id)
             }
-            return true
+            return componentType.map { world.getComponent(named: $0, from: entity.id) != nil } ?? true
         }
         .map { entity in
             try self.makeEntityPayload(worldName: resolved.name, world: resolved.world.main, entity: entity)
@@ -69,14 +71,21 @@ extension AdaMCPRuntime {
         guard resolved.world.main.getEntityByID(entityID) != nil else {
             throw AdaMCPError.entityNotFound(world: resolved.name, entityID: entityID)
         }
-        guard let component = resolved.world.main.getComponent(named: componentType, from: entityID) else {
+        let world = resolved.world.main
+        let component: (any Component)?
+        if let descriptor = world.runtimeComponentDescriptor(named: componentType) {
+            component = world.getRuntimeComponent(descriptor.componentID, from: entityID)
+        } else {
+            component = world.getComponent(named: componentType, from: entityID)
+        }
+        guard let component else {
             throw AdaMCPError.componentNotFound(
                 world: resolved.name,
                 entityID: entityID,
                 componentType: componentType
             )
         }
-        return try self.inspectValue(component)
+        return try self.inspectComponent(component, in: world)
     }
 
     func entityPayload(worldName: String, entityID: Int) throws -> Value {
@@ -118,11 +127,16 @@ private extension AdaMCPRuntime {
 
         for (typeName, component) in world.getComponents(for: entity.id) {
             do {
-                payloads.append(try self.inspectValue(component))
-            } catch {
+                payloads.append(try self.inspectComponent(component, in: world))
+            } catch AdaMCPError.notInspectable {
                 diagnostics.append(self.diagnosticValue(
                     code: "not_inspectable",
                     message: "Component \(typeName) on entity \(entity.id) is not inspectable."
+                ))
+            } catch {
+                diagnostics.append(self.diagnosticValue(
+                    code: "inspection_failed",
+                    message: "Inspection failed for component \(typeName) on entity \(entity.id)."
                 ))
             }
         }
