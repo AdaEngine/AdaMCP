@@ -129,3 +129,19 @@ The AdaUI surface follows a consistent loop:
 5. verify by reading the surface again
 
 Continue with <doc:AdaUI-Inspection-and-Automation> for the UI-specific contract.
+
+## Inspect live components
+
+Use `entity.list_components` to enumerate an entity's component values and
+`component.get` to read one component. For runtime components, use the stable ID,
+current name, or an alias in the selected world. `entity.find` accepts the same
+names as component filters. Runtime field names and values come from the world's
+active component schema. Registered native serializers supply the fields they
+explicitly expose, including live fields that may be absent from saved scenes.
+
+Trusted diagnostics sessions can enable `reflectNativeComponents` on
+`MCPServerConfiguration` (or directly on `AdaMCPRuntime`). This adds read-only
+stored fields for native value types that lack an inspection schema. Enable it
+only when the project and clients can read those fields, including private
+storage. Unavailable values and collection limits produce a
+`partial_inspection` diagnostic.

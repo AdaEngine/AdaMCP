@@ -152,7 +152,9 @@ struct AdaMCPTests {
         )
 
         let diagnostics = entityPayload.objectValue?["diagnostics"]?.arrayValue ?? []
-        #expect(diagnostics.count == 2)
+        #expect(diagnostics.count == 1)
+        #expect(diagnostics.first?.objectValue?["code"]?.stringValue == "not_inspectable")
+        #expect(diagnostics.first?.objectValue?["message"]?.stringValue?.contains(String(reflecting: HiddenComponent.self)) == true)
 
         let componentResult = await fixture.runtime.callTool(
             name: "component.get",

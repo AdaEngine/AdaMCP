@@ -8,6 +8,36 @@ enum AdaMCPBuiltins {
         registry.registerWritableComponent(Transform.self)
         registry.registerCodable(GlobalTransform.self, kind: .component)
         registry.registerWritableResource(SimulationControl.self)
+        registry.register(MouseCaptureComponent.self, descriptor: MCPTypeDescriptor(
+            name: String(reflecting: MouseCaptureComponent.self),
+            kind: .component,
+            fields: [.init(name: "isRequested", typeName: "Bool"), .init(name: "isCaptured", typeName: "Bool")],
+            serialization: .custom
+        )) { component in
+            ["isRequested": .bool(component.isRequested), "isCaptured": .bool(component.isCaptured)]
+        }
+        registry.register(CharacterController3DComponent.self, descriptor: MCPTypeDescriptor(
+            name: String(reflecting: CharacterController3DComponent.self),
+            kind: .component,
+            fields: [
+                .init(name: "height", typeName: "Float"),
+                .init(name: "requestedHeight", typeName: "Float"),
+                .init(name: "heightChangeBlocked", typeName: "Bool"),
+                .init(name: "desiredVelocity", typeName: "Vector3"),
+                .init(name: "velocity", typeName: "Vector3"),
+                .init(name: "isGrounded", typeName: "Bool")
+            ],
+            serialization: .custom
+        )) { component in
+            [
+                "height": .double(Double(component.height)),
+                "requestedHeight": .double(Double(component.requestedHeight)),
+                "heightChangeBlocked": .bool(component.heightChangeBlocked),
+                "desiredVelocity": try Value(component.desiredVelocity),
+                "velocity": try Value(component.velocity),
+                "isGrounded": .bool(component.isGrounded)
+            ]
+        }
         registry.registerDescriptor(
             MCPTypeDescriptor(
                 name: String(reflecting: Camera.self),

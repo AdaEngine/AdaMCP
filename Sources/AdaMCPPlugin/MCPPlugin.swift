@@ -65,6 +65,7 @@ public struct MCPPlugin: Plugin {
             appWorlds: appWorlds,
             registry: state.registry,
             renderCaptureService: renderCaptureService,
+            reflectNativeComponents: configuration.reflectNativeComponents,
             traceRecorder: state.traceRecorder,
             additionalTools: configuration.additionalTools,
             additionalToolHandler: configuration.additionalToolHandler,

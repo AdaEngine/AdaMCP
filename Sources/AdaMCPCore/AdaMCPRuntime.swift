@@ -12,6 +12,8 @@ public struct MCPServerConfiguration: Sendable {
     public let serverName: String
     public let serverVersion: String
     public let instructions: String?
+    /// Allows bounded reflection of stored fields in unregistered value-type components. Enable only for trusted projects and clients.
+    public let reflectNativeComponents: Bool
     public let registerTypes: (@MainActor (MCPIntrospectionRegistry) -> Void)?
     public let additionalTools: (@MainActor @Sendable () -> [Tool])?
     public let additionalToolHandler: (@MainActor @Sendable (String, [String: Value]) async -> CallTool.Result?)?
@@ -29,6 +31,7 @@ public struct MCPServerConfiguration: Sendable {
         serverName: String = "adaengine-mcp",
         serverVersion: String = "0.1.0",
         instructions: String? = "Inspect live AdaEngine worlds, entities, resources, assets, and render captures.",
+        reflectNativeComponents: Bool = false,
         registerTypes: (@MainActor (MCPIntrospectionRegistry) -> Void)? = nil,
         additionalTools: (@MainActor @Sendable () -> [Tool])? = nil,
         additionalToolHandler: (@MainActor @Sendable (String, [String: Value]) async -> CallTool.Result?)? = nil,
@@ -45,6 +48,7 @@ public struct MCPServerConfiguration: Sendable {
         self.serverName = serverName
         self.serverVersion = serverVersion
         self.instructions = instructions
+        self.reflectNativeComponents = reflectNativeComponents
         self.registerTypes = registerTypes
         self.additionalTools = additionalTools
         self.additionalToolHandler = additionalToolHandler
@@ -60,6 +64,7 @@ public final class AdaMCPRuntime {
     var automationIsRunning = false
     let appWorlds: AppWorlds
     let registry: MCPIntrospectionRegistry
+    let reflectNativeComponents: Bool
     let renderCaptureService: RenderCaptureService
     let uiInspectionService: AdaUIInspectionService
     let traceRecorder: AdaMCPTraceRecorder?
@@ -72,6 +77,7 @@ public final class AdaMCPRuntime {
         appWorlds: AppWorlds,
         registry: MCPIntrospectionRegistry,
         renderCaptureService: RenderCaptureService,
+        reflectNativeComponents: Bool = false,
         traceRecorder: AdaMCPTraceRecorder? = nil,
         additionalTools: (@MainActor @Sendable () -> [Tool])? = nil,
         additionalToolHandler: (@MainActor @Sendable (String, [String: Value]) async -> CallTool.Result?)? = nil,
@@ -79,6 +85,7 @@ public final class AdaMCPRuntime {
     ) {
         self.appWorlds = appWorlds
         self.registry = registry
+        self.reflectNativeComponents = reflectNativeComponents
         self.renderCaptureService = renderCaptureService
         self.uiInspectionService = AdaUIInspectionService(appWorlds: appWorlds)
         self.traceRecorder = traceRecorder
@@ -734,15 +741,15 @@ public final class AdaMCPRuntime {
             case "world.get":
                 payload = try self.worldPayload(named: arguments["world"]?.stringValue)
             case "entity.get_by_id":
-                payload = try self.entityByIDPayload(arguments: arguments)
+                payload = try await appWorlds.withWorldAccess { try self.entityByIDPayload(arguments: arguments) }
             case "entity.get_by_name":
-                payload = try self.entityByNamePayload(arguments: arguments)
+                payload = try await appWorlds.withWorldAccess { try self.entityByNamePayload(arguments: arguments) }
             case "entity.find":
-                payload = try self.findEntitiesPayload(arguments: arguments)
+                payload = try await appWorlds.withWorldAccess { try self.findEntitiesPayload(arguments: arguments) }
             case "entity.list_components":
-                payload = try self.entityComponentsPayload(arguments: arguments)
+                payload = try await appWorlds.withWorldAccess { try self.entityComponentsPayload(arguments: arguments) }
             case "component.get":
-                payload = try self.componentPayload(arguments: arguments)
+                payload = try await appWorlds.withWorldAccess { try self.componentPayload(arguments: arguments) }
             case "resource.list":
                 payload = try self.listResourcesPayload(arguments: arguments)
             case "resource.get":
@@ -866,7 +873,7 @@ public final class AdaMCPRuntime {
             guard parts.count == 2, let entityID = Int(parts[1]) else {
                 throw AdaMCPError.invalidResourceURI(uri)
             }
-            payload = try self.entityPayload(worldName: parts[0], entityID: entityID)
+            payload = try await appWorlds.withWorldAccess { try self.entityPayload(worldName: parts[0], entityID: entityID) }
         case "types":
             let kind = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             payload = try self.typeListPayload(kind: kind)
